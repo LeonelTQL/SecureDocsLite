@@ -2,13 +2,6 @@
 
 Aplicación académica de gestión documental. Usa NestJS y TypeScript en el backend, HTML renderizado con Nunjucks y PostgreSQL para datos persistentes. Usa únicamente cuentas y documentos ficticios.
 
-## Identidad visual
-
-El [logotipo](static/brand.png) es un sello de custodia con un escudo grabado y hojas en relieve. El sello y el [paisaje del acceso](static/andes.webp) se crearon con ImageGen integrado.
-
-> Logo-brand asset for SecureDocs Lite: create one exceptional original heraldic seal icon, genuinely transparent background outside the mark. A sculpted midnight graphite shield with beveled double rim in satin rose copper, a central stack of three elegant ivory folded-corner document leaves embossed into the face, pressed copper linework depicting a precise guilloché security engraving contained within the shield. Institutional archival seal meets high-end cybersecurity, carefully crafted clear hierarchy and strong iconic silhouette, front-on orthographic, crisp symmetrical shape, restrained bevel highlights, dark plum enamel and brushed copper. The three sheets and shield remain clearly legible at 44 px. Center the shield with small even clear margins. No text, letters, numbers, isolated sparkles, background, drop shadow outside the seal, branding mockup, outer rounded square or decorative ribbons.
-
-> Photorealistic-natural wide 16:9 web authentication background, inspired by the attached references only for their atmospheric mountain backdrop. Volcanic peaks and a dark glacial lake in the Ecuadorian Andes at blue hour, a muted lavender and copper horizon, layered mist, deep midnight ink foreground, subtly cinematic editorial photography. Open low-detail center for overlaid glass login card. No buildings, people, lettering, logos or UI.
 
 ## Acceso con Keycloak y QR
 
@@ -103,11 +96,6 @@ curl.exe --cacert securedocs-localhost.crt https://127.0.0.1:8443/healthz
 
 La aplicación publica el puerto solo en el bucle local. PostgreSQL se comunica por la red interna de Compose. Si el puerto está ocupado, cambia `SECUREDOCS_PORT` en `.env`. `docker compose down` detiene ambos servicios y conserva sus volúmenes.
 
-## Actualizar desde la versión Flask/SQLite
-
-Arranca Compose desde el mismo directorio y con el mismo proyecto de Compose que usó la versión anterior. El servicio reutiliza el volumen `securedocs_data`, que contiene SQLite, las claves AES/RSA y el certificado. El primer arranque importa usuarios, documentos, permisos y auditoría a PostgreSQL en una transacción. El archivo SQLite se abre en modo lectura. Las sesiones antiguas deben autenticarse nuevamente. Si la base anterior tiene un administrador, usa la misma cuenta y su TOTP.
-
-La importación se registra una sola vez en `data_imports`. Si existen datos tanto en el archivo anterior como en la base PostgreSQL, el sistema detiene la importación para evitar sobrescrituras. Una instalación Flask ejecutada directamente en Windows tiene un directorio `instance/` independiente. Para migrarlo, copia el directorio completo al volumen de claves de una instalación vacía antes de iniciar el servicio. El archivo SQLite y las claves originales deben viajar juntos.
 
 ## Arquitectura y pruebas
 
