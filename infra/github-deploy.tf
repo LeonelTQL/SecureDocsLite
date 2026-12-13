@@ -2,10 +2,10 @@
 # A push to main gets a short-lived OIDC token, assumes the role below and runs one fixed SSM
 # document on the instance. The role cannot run arbitrary commands such as AWS-RunShellScript.
 
-variable "github_repository" {
-  description = "Repository allowed to deploy, with GitHub's exact casing."
+variable "github_subject_prefix" {
+  description = "OIDC sub prefix of the repository allowed to deploy. The repository uses GitHub's immutable subject format, which pins the owner and repository IDs so a renamed or recreated repository cannot reuse the trust."
   type        = string
-  default     = "LeonelTQL/SecureDocsLite"
+  default     = "repo:LeonelTQL@132863688/SecureDocsLite@1495221368"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -32,7 +32,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
+      values   = ["${var.github_subject_prefix}:ref:refs/heads/main"]
     }
   }
 }
