@@ -1,0 +1,10 @@
+flowchart LR
+    B[Navegador] <-->|HTTPS sobre TLS| F[Controladores NestJS]
+    T[Autenticador TOTP] -->|Código de seis dígitos| B
+    F <-->|OIDC con PKCE y proxy /idp/| I["Keycloak<br/>Identidad TOTP y consola del realm"]
+    I -->|Base de identidad separada| D
+    F --> A["Casos de uso de cuentas y documentos<br/>Gestión de acceso y verificación de copias"]
+    A --> P[Política de dominio RBAC y ABAC]
+    A --> C["AES-256-GCM, SHA-256 y RSA-PSS"]
+    A -->|SQL parametrizado y auditoría| D[(PostgreSQL)]
+    C --> K["Claves locales<br/>Volumen /app/instance"]

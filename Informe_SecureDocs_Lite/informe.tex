@@ -1,0 +1,224 @@
+\section{Introducción y objetivos}
+
+SecureDocs Lite gestiona documentos internos y confidenciales de una organización ficticia. La aplicación persiste los archivos y sus metadatos, controla quién puede consultarlos y conserva evidencia de las operaciones permitidas y denegadas.
+
+\begin{idea}
+\textbf{Resumen del proyecto.} Se implementó un portal web en NestJS, PostgreSQL y Keycloak, desplegado con Docker Compose. El navegador accede por HTTPS, Keycloak gestiona el segundo factor y el backend aplica RBAC y ABAC. AES-256-GCM protege los archivos almacenados. SHA-256 y RSA-PSS permiten distinguir una copia intacta de una alterada.
+\end{idea}
+
+\textbf{Objetivo general.} Implementar y demostrar una aplicación funcional de gestión documental que integre autenticación multifactor, autorización, criptografía, HTTPS y auditoría.
+
+\textbf{Objetivos específicos.} Validar credenciales y TOTP. Gestionar usuarios, roles y documentos. Cifrar y recuperar archivos autorizados, comprobar su integridad y verificar su firma. Aplicar restricciones de rol y departamento en el backend. Analizar una sesión TLS y comprobar la trazabilidad de las decisiones.
+
+\section{Arquitectura y persistencia}
+
+\subsection{Servicios y capas}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/arquitectura.pdf}
+\caption{Servicios y flujos del despliegue Docker Compose.}
+\label{fig:arquitectura}
+\end{figure}
+
+NestJS y TypeScript separan presentación, casos de uso, reglas de dominio e infraestructura en \texttt{src}. Nunjucks renderiza las vistas. PostgreSQL proporciona relaciones, transacciones y migraciones SQL versionadas. Node.js aporta las primitivas criptográficas y OpenSSL genera el certificado de desarrollo.
+
+Docker Compose ejecuta NestJS, PostgreSQL y Keycloak en servicios independientes. Solo el puerto HTTPS de NestJS se publica en el bucle local del anfitrión. PostgreSQL y Keycloak usan la red interna y conservan su estado en volúmenes. El sitio llega al proveedor de identidad por \texttt{/idp/}. El nombre de usuario y los datos documentales se asocian a la identidad federada mediante el identificador \texttt{sub} de OIDC.
+
+La consola del realm se sirve por el mismo proxy. NestJS aplica las políticas documentales al gestionar accesos y comparar copias. La comparación usa el hash y la firma registrados, se audita y descarta los bytes de la copia.
+
+\subsection{Modelo de datos}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=.79\textheight,keepaspectratio]{figures/modelo-datos.pdf}
+\caption{Entidades funcionales y relaciones del portal. Auditoría conserva el actor como texto.}
+\label{fig:datos}
+\end{figure}
+
+El campo \texttt{oidc\_subject} vincula al usuario con Keycloak y \texttt{state} registra su estado. La revocación y eliminación de cuentas cierran las sesiones. La fila del usuario eliminado conserva las referencias de propiedad y firma. Cuando se elimina un documento, PostgreSQL elimina en cascada sus permisos explícitos.
+
+Las sesiones usan tokens aleatorios cuyo hash se persiste. Auditoría registra las comparaciones bajo la acción \texttt{verificar\_copia}. Conserva la marca temporal en UTC y muestra fecha y hora por separado en horario de Ecuador continental.
+
+\section{Controles implementados}
+
+\subsection{Identidad, autenticación y administración}
+
+En el primer ingreso la contraseña válida lleva a la configuración de un autenticador mediante QR. Los accesos posteriores solicitan un TOTP de seis dígitos en intervalos de 30 segundos \cite{totp}. Keycloak valida la contraseña y el segundo factor. NestJS canjea el código OIDC con PKCE y valida \texttt{state}, \texttt{nonce}, emisor, audiencia y firma del token. Los formularios de escritura verifican un token CSRF y el navegador conserva la sesión en una cookie segura \texttt{HttpOnly}.
+
+El administrador de SecureDocs puede crear usuarios, asignar roles y departamentos, editar, revocar, reactivar y eliminar cuentas del portal. La revocación cierra sesiones de SecureDocs. La consola de Keycloak usa una cuenta propia del realm \texttt{securedocs}. Los rechazos de contraseña y TOTP corresponden a los eventos del proveedor de identidad. SecureDocs registra accesos federados y decisiones documentales.
+
+\subsection{Matriz de roles y regla ABAC}
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}P{.34\linewidth}YYY@{}}
+\toprule
+Operación & Administrador & Gerente & Empleado\\
+\midrule
+Gestionar usuarios y roles & Sí & No & No\\
+Consultar auditoría & Sí & No & No\\
+Cargar documentos & No & No & Sí\\
+Consultar, descargar y verificar & Con permiso explícito & Con permiso explícito & Propio o interno del mismo departamento, o con permiso explícito\\
+Firmar & No & Documento asignado & No\\
+Conceder, revocar y eliminar documentos propios & No & No & Propietario\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+El backend concede acceso por un permiso explícito o por la combinación \emph{rol empleado, mismo departamento y documento propio o interno}. El departamento se copia al cargar el documento. Un documento confidencial de otro propietario requiere autorización explícita. El permiso concedido a otra persona puede revocarse. Las rutas vuelven a comprobar la política incluso si se conoce la URL directa.
+
+\subsection{Cifrado, integridad y firma}
+
+El portal acepta TXT UTF-8 de hasta 5 MiB. Cada carga genera un nonce aleatorio de 12 bytes y cifra el contenido con AES-256-GCM \cite{gcm}. El identificador del documento se autentica como dato asociado y la etiqueta GCM de 16 bytes se almacena junto al bloque cifrado. La descarga autorizada verifica la etiqueta y compara el SHA-256 de los bytes recuperados con el original \cite{sha}.
+
+Un gerente con acceso explícito solicita la firma. El servicio usa una clave RSA local de 3072 bits con RSA-PSS y SHA-256 \cite{rsa}. La aplicación verifica hash y firma por separado. En el modal \textbf{Verificar integridad y firma} se puede comprobar el documento almacenado o elegir una copia TXT. La comparación de la copia usa el hash y la firma registrados, y conserva el original. El evento registra qué gerente solicitó firmar.
+
+\subsection{HTTPS, auditoría y custodia}
+
+El servidor usa TLS con un certificado autofirmado de desarrollo para \texttt{localhost} y \texttt{127.0.0.1}. La evidencia identifica la negociación y los datos de aplicación cifrados \cite{tls}. Auditoría conserva acción, usuario, fecha y hora, recurso y resultado. El portal registra, entre otros eventos, inicios de sesión, cargas, consultas, descargas, firmas, verificaciones y denegaciones.
+
+Las contraseñas se verifican mediante el proveedor de identidad. Las cuentas del modo local usan scrypt. Las claves de cifrado, firma y sesión se mantienen en un volumen local separado. Los secretos de configuración, las credenciales de acceso y los datos de ejecución se excluyen de Git.
+
+\section{Trazabilidad e instalación}
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Requisito & Implementación & Evidencia\\
+\midrule
+RF01 & Credenciales válidas e inválidas en Keycloak & P01–P02, figuras \ref{fig:acceso} y \ref{fig:mfa}\\
+RF02 & Enrolamiento y verificación TOTP & P01 y P03, figuras \ref{fig:enrolamiento} y \ref{fig:mfa}\\
+RF03 & Altas, roles, departamentos y gestión de cuentas & Figura \ref{fig:usuarios}, prueba U01\\
+RF04 & Carga, consulta y descarga de TXT & Figura \ref{fig:documento}, prueba P04\\
+RF05 & AES-256-GCM con descarga autorizada & P04 y evidencia de PostgreSQL\\
+RF06 & SHA-256 calculado y verificado & P05, figura \ref{fig:hash}\\
+RF07 & Firma y verificación RSA-PSS & P06–P07, figuras \ref{fig:firma} y \ref{fig:invalida}\\
+RF08 & RBAC y ABAC en el backend & P08–P09, figuras \ref{fig:denegado} y \ref{fig:abac}\\
+RF09 & HTTPS y análisis con Wireshark/TShark & P10, figura \ref{fig:tls}\\
+RF10 & Auditoría de resultados permitidos y denegados & P11, figura \ref{fig:auditoria}\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+El repositorio de SecureDocs Lite contiene el código, los archivos de Docker Compose, las instrucciones, las pruebas y los datos de ejemplo.
+
+\url{https://github.com/LeonelTQL/SecureDocsLite.git}
+
+Para instalar, se generan los secretos locales siguiendo \texttt{README.md} y se ejecuta el comando de Compose desde la raíz. El primer administrador se crea con la utilidad del backend y se enrola con su autenticador.
+
+\begin{idea}
+\begin{verbatim}
+docker compose -f compose.yaml -f compose.keycloak.yaml up --build --wait
+\end{verbatim}
+Portal de la instalación principal \href{https://127.0.0.1:8443}{https://127.0.0.1:8443}. Las capturas del informe se toman en una instalación separada con cuentas y documentos ficticios.
+\end{idea}
+
+\section{Matriz de pruebas P01–P11}
+
+La suite de integración se ejecutó con PostgreSQL y NestJS en contenedores aislados. P01–P03 de esa suite corresponden al modo local. La comprobación visual de esos casos se hizo con Keycloak y Edge, tal como se usa en el despliegue principal. Los códigos HTTP del modo local se conservan en el registro técnico y los resultados de Keycloak se presentan con sus pantallas.
+
+\begingroup\footnotesize
+\setlength{\parskip}{0pt}
+\setstretch{1.08}
+\renewcommand{\arraystretch}{1.17}
+\begin{longtable}{@{}P{.07\linewidth}P{.38\linewidth}P{.23\linewidth}P{.24\linewidth}@{}}
+\toprule
+ID & Objetivo, precondiciones y pasos & Resultado esperado & Resultado obtenido y evidencia\\
+\midrule
+\endfirsthead
+\toprule
+ID & Objetivo, precondiciones y pasos & Resultado esperado & Resultado obtenido y evidencia\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+P01 & Pedir MFA. Cuenta activa. Ingresar credenciales válidas y observar el paso siguiente. & Solicitud del segundo factor antes de abrir el portal. & Enrolamiento por QR y reto TOTP visibles. Figuras \ref{fig:enrolamiento} y \ref{fig:mfa}. Suite local HTTP 302.\\
+\addlinespace
+P02 & Rechazar credenciales. Cuenta activa. Enviar el nombre de usuario con una contraseña equivocada. & Acceso rechazado. & Keycloak muestra error y conserva el formulario. Figura \ref{fig:acceso}. Suite local HTTP 401.\\
+\addlinespace
+P03 & Rechazar el segundo factor. Cuenta ya enrolada. Ingresar contraseña válida y un TOTP incorrecto. & Sesión sin autenticar. & El navegador vuelve al reto TOTP. Figura \ref{fig:mfa}. Suite local HTTP 401 y acceso administrativo HTTP 403.\\
+\addlinespace
+P04 & Comprobar cifrado y descarga. Empleado autorizado y TXT ficticio. Cargar, consultar el BLOB y descargar. & Persistencia cifrada; recuperación idéntica. & La descarga coincide byte por byte y el campo cifrado agrega la etiqueta de 16 bytes. Figura \ref{fig:documento} y salida P04.\\
+\addlinespace
+P05 & Detectar cambios. Documento cargado. Comparar una copia editada desde el modal. En aislamiento, alterar el BLOB y probar recifrado con hash antiguo. & Hash distinto; rechazo de alteraciones. & El modal muestra SHA-256 distinto. La suite devuelve HTTP 409 por GCM o por hash según el caso. Figura \ref{fig:hash}.\\
+\addlinespace
+P06 & Verificar firma. Gerente con permiso explícito. Firmar y verificar el original. & Firma RSA válida. & El modal muestra firma válida. La suite confirma HTTP 200 y 384 bytes de firma. Figura \ref{fig:firma}.\\
+\addlinespace
+P07 & Rechazar una versión alterada. Documento firmado. Elegir la copia editada en el modal. & Firma RSA inválida. & El modal muestra hash distinto y firma inválida. La suite confirma HTTP 409. Figura \ref{fig:invalida}.\\
+\addlinespace
+P08 & Verificar RBAC. Administrador sin permiso documental. Abrir la URL directa de descarga. & Denegación del backend. & Se muestra acceso denegado. La suite confirma HTTP 403 y rechaza la firma solicitada por un empleado. Figura \ref{fig:denegado}.\\
+\addlinespace
+P09 & Verificar ABAC. Empleados de Operaciones y Finanzas sin permiso inicial. Abrir el detalle, conceder permiso y revocarlo. & Denegado, permitido y denegado. & La secuencia comprobada es HTTP 403, 200, 403. Figuras \ref{fig:abac} y \ref{fig:auditoria}.\\
+\addlinespace
+P10 & Observar HTTPS. Portal local con certificado de desarrollo. Capturar tráfico y aplicar los filtros \texttt{tls} y \texttt{http}. & Negociación TLS visible y sin HTTP en claro. & TLS 1.3 con \textit{Client Hello}, \textit{Server Hello} y datos cifrados. Filtro HTTP con cero tramas. Figura \ref{fig:tls}.\\
+\addlinespace
+P11 & Verificar trazabilidad. Una descarga permitida y otra denegada. Abrir Auditoría como administrador. & Fecha, usuario, acción, recurso y resultado en ambos eventos. & Ambos resultados figuran con el mismo identificador de documento. Figura \ref{fig:auditoria}.\\
+\end{longtable}
+\endgroup
+
+U01 cubre edición, revocación, reactivación y eliminación de cuentas. D01 confirma la eliminación documental autorizada y la eliminación en cascada de sus permisos. El archivo \texttt{resultados-nest.txt} reúne la salida de las pruebas documentadas.
+
+\clearpage
+\section{Evidencias de la aplicación y las pruebas}
+
+\subsection{Acceso y segundo factor}
+
+\parcapturas{01-acceso}{03-clave-rechazada}{Formulario HTTPS de SecureDocs y rechazo de una contraseña incorrecta en Keycloak (P02).}{fig:acceso}
+\pantalla{02-enrolamiento}{Enrolamiento TOTP (P01). El QR se ocultó para proteger la semilla de la cuenta de prueba.}{fig:enrolamiento}
+\parcapturas{04-desafio-totp}{05-totp-rechazado}{Reto TOTP con credenciales válidas y pantalla tras enviar un código incorrecto (P01 y P03).}{fig:mfa}
+
+\subsection{Administración, cifrado e integridad}
+
+\pantalla{06-usuarios}{Usuarios de prueba con departamentos, roles y acciones de administración (RF03).}{fig:usuarios}
+\pantalla{15-biblioteca}{Biblioteca del empleado de Operaciones, con listado y carga de archivos TXT (RF04).}{fig:biblioteca}
+\pantalla{07-documento}{Detalle del TXT ficticio con dueño, departamento, clasificación y SHA-256 (P04).}{fig:documento}
+\begin{idea}[title=Comprobación de almacenamiento y recuperación]
+\lstinputlisting[basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible]{figures/p04-evidencia.txt}
+\end{idea}
+\pantalla{08-hash-distinto}{Al comparar una copia editada, SHA-256 cambia y la aplicación avisa que no coincide (P05).}{fig:hash}
+
+\subsection{Firma y autorización}
+
+\pantalla{12-firma-valida}{Documento firmado por un gerente con acceso explícito. El original conserva su hash y su firma RSA válida (P06).}{fig:firma}
+\pantalla{13-firma-invalida}{El modal comprueba la copia editada contra el documento firmado y declara inválida la firma (P07).}{fig:invalida}
+\pantalla{09-rbac-denegado}{La descarga directa se deniega al administrador sin acceso al documento (P08).}{fig:denegado}
+\parcapturas{10-abac-denegado}{11-abac-permitido}{Acceso del empleado de Finanzas antes y después de que el propietario le concediera permiso explícito (P09).}{fig:abac}
+
+\subsection{Transporte y auditoría}
+
+\begin{figure}[H]
+\centering
+\begin{idea}[title=Análisis de paquetes con TShark]
+\lstinputlisting[basicstyle=\scriptsize\ttfamily,breaklines=true,columns=fullflexible]{figures/p10-evidencia.txt}
+\end{idea}
+\caption{Evidencia P10. Negociación TLS y resultado del filtro HTTP. La captura está incluida como archivo PCAPNG.}
+\label{fig:tls}
+\end{figure}
+El \textit{Server Hello} anunció TLS 1.3 (\texttt{0x0304}) y \texttt{TLS\_AES\_256\_GCM\_SHA384} (\texttt{0x1302}). La captura se hizo sobre el bucle local de Windows con Npcap, limitada al puerto 18443 de la instancia de evidencia.
+\pantalla{14-auditoria}{Auditoría con fecha, hora (UTC−5), actor, acción, identificador y resultado (P11).}{fig:auditoria}
+
+\section{Decisiones, dificultades y límites}
+
+\textbf{Persistencia.} PostgreSQL aplica restricciones de integridad referencial y transacciones para mantener la coherencia de cuentas, documentos y permisos. Los volúmenes de Docker conservan los datos y el material criptográfico al recrear el contenedor web.
+
+\textbf{Separación de controles.} Alterar directamente el BLOB activa la verificación GCM antes de llegar al hash. Para probar SHA-256 de forma independiente se cifró un contenido modificado conservando el hash original en un entorno aislado. El modal presenta la verificación de hash y firma sin modificar el documento que sirve de referencia.
+
+\textbf{Límites.} El despliegue es local y usa un certificado autofirmado. La firma depende de una clave del servicio y permite verificar el contenido, mientras que la atribución al gerente se conserva en la auditoría interna. El proyecto excluye una PKI empresarial, custodia HSM, rotación automatizada y sellado externo de auditoría. El administrador de infraestructura tiene acceso a los volúmenes y metadatos, por lo que su protección depende del anfitrión.
+
+\section{Conclusiones}
+
+\begin{enumerate}
+  \item \textbf{Autenticación.} Las pruebas P01–P03 confirmaron que una contraseña válida conduce al segundo factor y que tanto una contraseña incorrecta como un TOTP inválido impiden completar la autenticación.
+  \item \textbf{Protección documental.} En P04, la descarga autorizada recuperó el TXT byte por byte a partir del contenido cifrado con AES-256-GCM. En P05–P07, la copia editada produjo un SHA-256 distinto y una firma RSA-PSS inválida, mientras que el documento original conservó una firma válida.
+  \item \textbf{Autorización.} P08 confirmó que el backend devuelve HTTP 403 ante una descarga fuera de los permisos de la cuenta. P09 obtuvo la secuencia HTTP 403, 200 y 403 al consultar desde otro departamento antes de conceder el permiso explícito, después de concederlo y después de revocarlo.
+  \item \textbf{Comunicación segura.} La captura de P10 registró una negociación TLS 1.3 y tráfico de aplicación cifrado. El filtro de visualización HTTP devolvió cero tramas en claro para la conexión observada.
+  \item \textbf{Trazabilidad.} En P11, la descarga permitida y la denegada quedaron registradas con el mismo identificador de documento y sus respectivos usuarios, marcas temporales, acciones y resultados.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{totp} D. M'Raihi et al., \emph{TOTP: Time-Based One-Time Password Algorithm}, RFC 6238. \url{https://www.rfc-editor.org/info/rfc6238}
+\bibitem{gcm} NIST, \emph{Recommendation for Block Cipher Modes of Operation: GCM and GMAC}, SP 800-38D. \url{https://csrc.nist.gov/pubs/sp/800/38/d/final}
+\bibitem{sha} NIST, \emph{Secure Hash Standard}, FIPS 180-4. \url{https://doi.org/10.6028/NIST.FIPS.180-4}
+\bibitem{rsa} K. Moriarty et al., \emph{PKCS \#1: RSA Cryptography Specifications Version 2.2}, RFC 8017. \url{https://www.rfc-editor.org/info/rfc8017}
+\bibitem{tls} IETF, \emph{The Transport Layer Security (TLS) Protocol Version 1.3}. \url{https://www.rfc-editor.org/info/rfc8446}
+\end{thebibliography}

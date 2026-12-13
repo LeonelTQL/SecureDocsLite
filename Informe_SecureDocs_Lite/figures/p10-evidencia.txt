@@ -1,0 +1,16 @@
+Interfaz Npcap: NPF_Loopback
+Filtro de captura: tcp port 18443
+Filtro de visualizacion: tls
+Tramas de negociacion (numero e informacion)
+149	Client Hello
+154	Client Hello
+156	Server Hello, Change Cipher Spec, Application Data, Application Data
+158	Server Hello, Change Cipher Spec, Application Data, Application Data
+Version y suite seleccionadas en Server Hello
+0x0304	0x1302
+Muestra de datos cifrados
+1	Application Data
+3	Application Data
+5	Application Data
+Filtro de visualizacion: http
+Tramas HTTP en claro: 0

@@ -65,16 +65,20 @@ class Browser:
         assert self.post("/mfa", {"code": pyotp.TOTP(seed).now()})[:2] == (302, "/")
 
     def upload(self):
-        token = csrf(self.request("/")[2])
+        return self.submit_file("/documents", "/", CONTENT, {"classification": "interno"})
+
+    def submit_file(self, path, form, content, fields=None, accept=None):
+        token = csrf(self.request(form)[2])
         boundary = secrets.token_hex(16)
         parts = [
-            f'Content-Disposition: form-data; name="csrf"\r\n\r\n{token}'.encode(),
-            b'Content-Disposition: form-data; name="classification"\r\n\r\ninterno',
-            b'Content-Disposition: form-data; name="file"; filename="informe.txt"\r\n'
-            b'Content-Type: text/plain\r\n\r\n' + CONTENT,
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n{value}'.encode()
+            for name, value in {"csrf": token, **(fields or {})}.items()
         ]
+        parts.append(b'Content-Disposition: form-data; name="file"; filename="informe.txt"\r\n'
+                     b'Content-Type: text/plain\r\n\r\n' + content)
         body = b"".join(f"--{boundary}\r\n".encode() + part + b"\r\n" for part in parts)
-        return self.request("/documents", body + f"--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}")
+        return self.request(path, body + f"--{boundary}--\r\n".encode(),
+                            f"multipart/form-data; boundary={boundary}", accept=accept)
 
 
 def make_legacy(data, password):
@@ -166,13 +170,18 @@ def run_suite(compose, data, port, password, seed, legacy_document, tshark, outp
     replace(ALTERED)
     response = worker.post(path + "/verify", {}, path)
     assert response[0] == 409 and b"SHA-256 no coincide" in response[2]
-    record("P05", f"Alteración directa rechazada por GCM; recifrado detectado por SHA-256. "
-           f"Original {hashlib.sha256(CONTENT).hexdigest()}; alterado {hashlib.sha256(ALTERED).hexdigest()}.")
     replace(CONTENT)
     assert manager.request(path)[0] == 403
     sharing_page = worker.request(path)[2]
     assert b'<select name="username" required>' in sharing_page
     assert b'data-verification-modal' in sharing_page
+    assert b'data-verification-copy' in sharing_page
+    verify_path = path + "/verify"
+    code, _, body = worker.submit_file(verify_path, path, ALTERED, accept="application/json")
+    assert code == 409 and json.loads(body)["hashOk"] is False and json.loads(body)["signatureOk"] is None
+    assert outsider.submit_file(verify_path, "/", CONTENT, accept="application/json")[0] == 403
+    record("P05", f"Alteración directa rechazada por GCM; recifrado y copia alterada detectados por SHA-256. "
+           f"Original {hashlib.sha256(CONTENT).hexdigest()}; alterado {hashlib.sha256(ALTERED).hexdigest()}.")
     unsigned = worker.post(path + "/verify", {}, path, accept="application/json")
     assert unsigned[0] == 200 and json.loads(unsigned[2])["signatureOk"] is None
     assert b'<option value="gerente-demo">' in sharing_page
@@ -185,14 +194,19 @@ def run_suite(compose, data, port, password, seed, legacy_document, tshark, outp
     assert response[0] == 200 and "firma RSA válida".encode() in response[2]
     result = manager.post(path + "/verify", {}, path, accept="application/json")
     assert result[0] == 200 and json.loads(result[2])["signatureOk"] is True
+    code, _, body = manager.submit_file(verify_path, path, CONTENT, accept="application/json")
+    assert code == 200 and json.loads(body)["hashOk"] is True and json.loads(body)["signatureOk"] is True
     assert sql(f"SELECT octet_length(signature) FROM documents WHERE id='{doc}'") == "384"
-    record("P06", "Gerente asignado firma; RSA-PSS de 384 B validada con HTTP 200.")
+    record("P06", "Gerente asignado firma; original y copia validan la firma RSA-PSS de 384 B con HTTP 200.")
+    code, _, body = manager.submit_file(verify_path, path, ALTERED, accept="application/json")
+    assert code == 409 and json.loads(body)["hashOk"] is False and json.loads(body)["signatureOk"] is False
+    assert worker.request(path + "/download")[2] == CONTENT
     replace(ALTERED)
     response = manager.post(path + "/verify", {}, path)
     assert response[0] == 409 and "firma RSA inválida".encode() in response[2]
     result = manager.post(path + "/verify", {}, path, accept="application/json")
     assert result[0] == 409 and json.loads(result[2])["signatureOk"] is False
-    record("P07", "Texto alterado y correctamente recifrado con firma original: HTTP 409.")
+    record("P07", "La copia editada y el texto alterado y recifrado invalidan la firma original: HTTP 409.")
     replace(CONTENT)
     assert worker.post(path + "/sign", {}, path)[0] == 403
     assert admin.request(path + "/download")[0] == 403

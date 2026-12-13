@@ -65,12 +65,12 @@
     <h2>Cargar documento</h2>
     <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="form-row">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="file-picker">
+      <div class="file-picker" data-file-picker>
         <label class="file-picker-zone" data-upload-zone>
           <input type="file" name="file" accept=".txt,text/plain" required aria-label="Elegir archivo TXT" aria-describedby="upload-file-hint" data-upload-file>
           <span class="file-picker-icon" aria-hidden="true">↑</span>
           <strong data-upload-name>Elegir archivo</strong>
-          <span id="upload-file-hint">TXT en UTF-8 · hasta 5 MiB</span>
+          <span class="file-picker-hint" id="upload-file-hint">TXT en UTF-8 · hasta 5 MiB</span>
         </label>
         <button type="button" class="quiet" data-upload-clear hidden>Quitar archivo</button>
       </div>
@@ -139,12 +139,29 @@
     <h2 id="verification-title">Integridad y firma</h2>
     <p class="verification-filename">{{ doc.filename }}</p>
     <div class="verification-result" aria-live="polite">
+      <p class="verification-source" data-verification-source></p>
       <p data-verification-message></p>
       <dl data-verification-checks hidden>
         <div><dt>Integridad SHA-256</dt><dd data-verification-hash></dd></div>
         <div><dt>Firma RSA</dt><dd data-verification-signature></dd></div>
       </dl>
     </div>
+    <form method="post" action="{{ url_for('verify', doc_id=doc.id) }}" enctype="multipart/form-data"
+          class="verification-copy" data-verification-copy>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <h3>Verificar una copia</h3>
+      <div class="file-picker" data-file-picker>
+        <label class="file-picker-zone" data-upload-zone>
+          <input type="file" name="file" accept=".txt,text/plain" required aria-label="Elegir copia TXT"
+                 aria-describedby="verification-file-hint" data-upload-file>
+          <span class="file-picker-icon" aria-hidden="true">↑</span>
+          <strong data-upload-name>Elegir copia TXT</strong>
+          <span class="file-picker-hint" id="verification-file-hint">TXT en UTF-8 · hasta 5 MiB</span>
+        </label>
+        <button type="button" class="quiet" data-upload-clear hidden>Quitar archivo</button>
+      </div>
+      <button type="submit">Comparar con el original</button>
+    </form>
     <form method="dialog" class="verification-footer"><button type="submit" autofocus>Cerrar</button></form>
   </dialog>
   {% if g.user.id == doc.owner and g.user.role == 'empleado' %}
@@ -258,9 +275,17 @@
   {% elif page == 'audit' %}
   <h1>Auditoría</h1>
   <section class="panel">
-    <div class="table-wrap"><table>
-      <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Recurso</th><th>Resultado</th></tr></thead>
-      <tbody>{% for value in entries %}<tr><td>{{ value.time }}</td><td>{{ value.username }}</td><td>{{ value.action }}</td><td>{{ value.resource }}</td><td>{{ value.result }}</td></tr>{% endfor %}</tbody>
+    <div class="table-wrap"><table class="audit-table">
+      <thead><tr><th>Fecha</th><th>Hora (UTC−5)</th><th>Usuario</th><th>Acción</th><th>Recurso</th><th>Resultado</th></tr></thead>
+      <tbody>
+      {% for value in entries %}
+        <tr>
+          <td><time datetime="{{ value.timestamp }}">{{ value.dateLabel }}</time></td>
+          <td><time datetime="{{ value.timestamp }}">{{ value.timeLabel }}</time></td>
+          <td>{{ value.username }}</td><td>{{ value.action }}</td><td>{{ value.resource }}</td><td>{{ value.result }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
     </table></div>
     {% if more %}<p><a href="{{ url_for('audit_page', before=previous) }}">Ver registros anteriores</a></p>{% endif %}
   </section>

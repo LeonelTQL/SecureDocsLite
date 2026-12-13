@@ -1,0 +1,48 @@
+erDiagram
+    USUARIOS ||--o{ DOCUMENTOS : posee
+    USUARIOS o|--o{ DOCUMENTOS : firma
+    USUARIOS ||--o{ PERMISOS : recibe
+    DOCUMENTOS ||--o{ PERMISOS : autoriza
+    USUARIOS ||--o{ SESIONES : inicia
+    USUARIOS {
+      int id PK
+        text username UK
+        text password "hash scrypt en modo local"
+        text role
+        text department
+        bytea otp_nonce
+        bytea otp_secret "secreto cifrado del modo local"
+        bigint last_step
+        text oidc_subject UK "sub de Keycloak, opcional"
+        text state "active, revoked o deleted"
+    }
+    DOCUMENTOS {
+        text id PK
+        text filename
+      int owner FK
+        text department
+        text classification
+        bytea nonce
+        bytea ciphertext
+        text digest "SHA-256"
+        bytea signature "RSA-PSS, opcional"
+        int signer FK "opcional"
+        timestamptz created
+    }
+    PERMISOS {
+        text document PK,FK
+      int user PK,FK
+    }
+    SESIONES {
+        text token PK "hash del token"
+      int user FK
+        timestamptz expires
+    }
+    AUDITORIA {
+      int id PK
+        timestamptz time
+        text username
+        text action
+        text resource
+        text result
+    }

@@ -15,6 +15,13 @@ import { Keycloak } from '../infrastructure/keycloak';
 import { fresh, WebRequest, writeSession } from './session';
 
 const template = nunjucks.configure('views', { autoescape: true });
+const auditTimeZone = 'America/Guayaquil';
+const auditDate = new Intl.DateTimeFormat('es-EC', {
+  timeZone: auditTimeZone, day: 'numeric', month: 'short', year: 'numeric',
+});
+const auditTime = new Intl.DateTimeFormat('es-EC', {
+  timeZone: auditTimeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
 const departments = [
   { value: 'administracion', label: 'Administración' },
   { value: 'auditoria', label: 'Auditoría' },
@@ -230,9 +237,14 @@ export class WebController {
   }
 
   @Post('/documents/:id/verify')
-  async verify(@Req() req: WebRequest, @Res() res: Response, @Param('id') id: string) {
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_FILE + 1, files: 1, fields: 1, fieldSize: 256 } }))
+  async verify(@Req() req: WebRequest, @Res() res: Response, @Param('id') id: string,
+    @UploadedFile() file?: Express.Multer.File) {
     await this.csrf(req);
-    const result = await this.docs.verify(req.actor, id);
+    const copy = req.is('multipart/form-data') ? {
+      file: file && { filename: file.originalname, content: file.buffer },
+    } : undefined;
+    const result = await this.docs.verify(req.actor, id, copy);
     const status = result.valid ? 200 : 409;
     if (req.headers.accept === 'application/json') return res.status(status).json(result);
     render(req, res, 'message', status, { message: result.message });
@@ -299,7 +311,10 @@ export class WebController {
     const before = typeof req.query.before === 'string' ? this.integer(req.query.before) : undefined;
     const entries = await this.accounts.auditLog(before);
     render(req, res, 'audit', 200, {
-      entries: entries.slice(0, 100).map((entry) => ({ ...entry, time: entry.time.toISOString() })),
+      entries: entries.slice(0, 100).map((entry) => ({
+        ...entry, timestamp: entry.time.toISOString(), dateLabel: auditDate.format(entry.time),
+        timeLabel: auditTime.format(entry.time),
+      })),
       more: entries.length > 100, previous: entries[99]?.id,
     });
   }

@@ -20,3 +20,4 @@ securedocs-localhost.crt
 *.pcapng
 !evidencias/https.pcapng
 !evidencias/https-nest.pcapng
+.zip

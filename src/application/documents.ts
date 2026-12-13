@@ -22,6 +22,19 @@ interface Upload {
   content: Buffer;
 }
 
+function validateTxt(file: Upload | undefined): Upload {
+  if (!file || file.filename.length > 160 || !/\.txt$/i.test(file.filename) ||
+      file.content.length < 1 || file.content.length > MAX_FILE) {
+    throw new InvalidInput('Selecciona un TXT UTF-8 no vacío de hasta 5 MiB.');
+  }
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(file.content);
+  } catch {
+    throw new InvalidInput('El archivo TXT debe estar codificado en UTF-8.');
+  }
+  return file;
+}
+
 @Injectable()
 export class Documents {
   constructor(private readonly db: Database, private readonly crypto: Cryptography) {}
@@ -36,22 +49,17 @@ export class Documents {
   }
 
   async create(actor: Actor, file: Upload | undefined, classification: string) {
-    const filename = file?.filename.replace(/[^A-Za-z0-9_.-]/g, '_');
-    if (!file || !filename || filename.length > 160 || !/\.txt$/i.test(filename) ||
-        file.content.length < 1 || file.content.length > MAX_FILE || !classes.includes(classification as Classification)) {
+    if (!classes.includes(classification as Classification)) {
       throw new InvalidInput('Selecciona un TXT UTF-8 de hasta 5 MiB y una clasificación válida.');
     }
-    try {
-      new TextDecoder('utf-8', { fatal: true }).decode(file.content);
-    } catch {
-      throw new InvalidInput('El archivo TXT debe estar codificado en UTF-8.');
-    }
+    const { filename: originalName, content } = validateTxt(file);
+    const filename = originalName.replace(/[^A-Za-z0-9_.-]/g, '_');
     const id = randomBytes(16).toString('hex');
-    const encrypted = this.crypto.encrypt(file.content, `document:${id}`);
+    const encrypted = this.crypto.encrypt(content, `document:${id}`);
     await this.db.transaction(async (sql) => {
       await sql.query(
         'INSERT INTO documents(id,filename,owner,department,classification,nonce,ciphertext,digest,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now())',
-        [id, filename, actor.id, actor.department, classification, encrypted.nonce, encrypted.ciphertext, sha256(file.content)],
+        [id, filename, actor.id, actor.department, classification, encrypted.nonce, encrypted.ciphertext, sha256(content)],
       );
       await audit(sql, actor.username, 'cargar', id, 'permitido');
     });
@@ -128,15 +136,16 @@ export class Documents {
     });
   }
 
-  async verify(actor: Actor | undefined, id: string) {
-    const doc = await this.lookup(actor, id, 'verificar');
-    const content = await this.decrypt(actor!, doc, 'verificar');
+  async verify(actor: Actor | undefined, id: string, copy?: { file?: Upload }) {
+    const action = copy ? 'verificar_copia' : 'verificar';
+    const doc = await this.lookup(actor, id, action);
+    const content = copy ? validateTxt(copy.file).content : await this.decrypt(actor!, doc, action);
     const hashOk = equal(sha256(content), doc.digest);
     const signatureOk = doc.signature ? this.crypto.verify(content, doc.signature) : undefined;
     const valid = hashOk && signatureOk !== false;
     const message = `${hashOk ? 'SHA-256 coincide' : 'SHA-256 no coincide'} · ${
       signatureOk === undefined ? 'sin firma RSA' : signatureOk ? 'firma RSA válida' : 'firma RSA inválida'}`;
-    await audit(this.db.pool, actor!.username, 'verificar', id, `${valid ? 'permitido' : 'fallido'} | ${message}`);
+    await audit(this.db.pool, actor!.username, action, id, `${valid ? 'permitido' : 'fallido'} | ${message}`);
     return { valid, message, hashOk, signatureOk: signatureOk ?? null };
   }
 

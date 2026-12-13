@@ -52,6 +52,8 @@ button:hover, .button:hover { background: var(--accent-hover); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .82rem .7rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 th { color: var(--muted); font-size: .79rem; font-weight: 650; }
+.audit-table th:nth-child(-n+2), .audit-table time { white-space: nowrap; }
+.audit-table time { font-variant-numeric: tabular-nums; }
 .file-link { color: #fff; font-weight: 700; }
 .file-link:hover { color: var(--accent); }
 dt { font-weight: 650; color: var(--muted); }
@@ -190,7 +192,8 @@ html[data-theme=light] .workspace a.danger-link:not(.button) { color: #8b2c3a; }
 .verification-modal h2 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; font-weight: 500; }
 .verification-filename { color: var(--muted); overflow-wrap: anywhere; }
 .verification-result { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .7rem; }
-.verification-modal[data-result=invalid] .verification-result > p { color: var(--verification-error); }
+.verification-source { margin-bottom: .3rem; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.verification-modal[data-result=invalid] [data-verification-message] { color: var(--verification-error); }
 .verification-modal { --verification-ok: #a7dfc1; --verification-error: #ffb2bf; }
 html[data-theme=light] .verification-modal { --verification-ok: #246645; --verification-error: #912c3c; }
 .verification-result dl { margin: .85rem 0 1.2rem; border: 1px solid var(--line); border-radius: .65rem; }
@@ -201,6 +204,9 @@ html[data-theme=light] .verification-modal { --verification-ok: #246645; --verif
 .verification-result [data-check=error] { color: var(--verification-error); }
 .verification-result [data-check=neutral] { color: var(--muted); }
 .verification-footer { display: flex; justify-content: flex-end; }
+.verification-copy { display: grid; gap: .65rem; border-top: 1px solid var(--line); padding-block: .9rem; }
+.verification-copy h3 { margin: 0; font-size: 1rem; }
+.verification-copy > button { justify-self: start; }
 .workspace .sidebar form { margin: 0; }
 .workspace .identity { display: grid; gap: .14rem; margin: 0; padding: .8rem .25rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .identity strong { color: var(--label); }
@@ -261,7 +267,7 @@ html[data-theme=light] .verification-modal { --verification-ok: #246645; --verif
 .file-picker-icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-bottom: .15rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--soft); color: var(--copper-text); font-size: 1.35rem; }
 .file-picker-zone.has-file .file-picker-icon { border-color: var(--copper-text); }
 .file-picker-zone strong { max-width: 100%; overflow-wrap: anywhere; color: var(--label); }
-.file-picker-zone #upload-file-hint { color: var(--muted); font-size: .79rem; font-weight: 500; }
+.file-picker-hint { color: var(--muted); font-size: .79rem; font-weight: 500; }
 .file-picker > button { padding: .32rem .55rem; font-size: .79rem; }
 .select-field { position: relative; }
 .select-field select { appearance: none; padding-right: 2.2rem; }

@@ -1,0 +1,88 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern,graphicx,xcolor,geometry,tikz,setspace}
+\usepackage[most]{tcolorbox}
+\usepackage{tabularx,longtable,array,booktabs,fancyhdr,titlesec,tocloft,float,hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\geometry{a4paper,margin=2cm,top=2.5cm,bottom=2.5cm,headheight=15pt}
+\setstretch{1.23}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.48em}
+\definecolor{landingB}{HTML}{006633}
+\definecolor{landingC}{HTML}{0078D7}
+\definecolor{accent}{HTML}{FFBD2E}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=landingB,urlcolor=landingC,citecolor=landingB,
+  pdftitle={SecureDocs Lite - Informe técnico y evidencias},
+  pdfauthor={Leonel Tipan, Alejandro Montufar, Alexander Villacres, Mateo Garcia}}
+\renewcommand{\thesection}{1.\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\titleformat{\section}{\Large\bfseries\color{landingB}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{landingC}}{\thesubsection}{0.9em}{}
+\setlength{\cftsecnumwidth}{3.8em}
+\setlength{\cftsubsecnumwidth}{5.2em}
+\setlength{\cftsubsecindent}{1.8em}
+\setlength{\cftsecindent}{0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize ESPE \textbar\ Ingeniería en Seguridad de Software}
+\fancyhead[R]{\footnotesize SecureDocs Lite}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\newtcolorbox{idea}[1][]{enhanced,breakable,colback=landingB!4,colframe=landingB!50,
+  boxrule=.6pt,arc=3pt,left=9pt,right=9pt,top=6pt,bottom=6pt,#1}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\pantalla}[3]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=\linewidth,height=.43\textheight,keepaspectratio]{figures/#1.png}
+  \caption{#2}\label{#3}\end{figure}}
+\newcommand{\parcapturas}[4]{%
+  \begin{figure}[H]\centering
+  \begin{minipage}[t]{.485\linewidth}\includegraphics[width=\linewidth]{figures/#1.png}\end{minipage}\hfill
+  \begin{minipage}[t]{.485\linewidth}\includegraphics[width=\linewidth]{figures/#2.png}\end{minipage}
+  \caption{#3}\label{#4}\end{figure}}
+
+\begin{document}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\path[fill=white] (current page.south west) rectangle (current page.north east);
+\path[fill=landingB,opacity=0.15] (current page.north west) -- ++(11,0) -- ++(-2.6,-9) -- ++(-11,0) -- cycle;
+\path[fill=landingC,opacity=0.12] (current page.south east) -- ++(-10,0) -- ++(2.4,8) -- ++(10,0) -- cycle;
+\fill[accent,opacity=0.07] ([xshift=-2.2cm,yshift=-1.8cm]current page.north east) circle (4.4cm);
+\fill[accent,opacity=0.16] ([xshift=1.4cm,yshift=2cm]current page.south west) circle (2.7cm);
+\end{tikzpicture}
+\noindent\begin{minipage}{0.2\textwidth}\includegraphics[width=\linewidth]{figures/logo_espe.png}\end{minipage}
+\hfill\begin{minipage}{0.2\textwidth}\includegraphics[width=\linewidth]{figures/logo_departamento.png}\end{minipage}
+\vspace*{1.35cm}
+\begin{center}
+{\bfseries\LARGE UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE\par}
+\vspace{0.7cm}
+{\bfseries\Large DEPARTAMENTO DE CIENCIAS DE LA COMPUTACIÓN\par}
+\vspace{0.5cm}
+{\large ASIGNATURA: ING. SEGURIDAD DE SOFTWARE\par}
+\end{center}
+\vspace{1.4cm}
+\begin{tcolorbox}[enhanced,width=\linewidth,colback=white,colframe=landingB,boxrule=1pt,arc=4pt,
+left=15pt,right=15pt,top=12pt,bottom=12pt,drop shadow=black!10]
+\begin{center}
+{\Large\textbf{Proyecto parcial integrador}}\\[8pt]
+{\large SecureDocs Lite · Sistema de gestión documental segura}
+\end{center}
+\vspace{0.3cm}
+{\color{black!80}Informe técnico con arquitectura, controles de seguridad y evidencias de las pruebas P01–P11.}
+\end{tcolorbox}
+\vfill
+\begin{tcolorbox}[enhanced,width=\linewidth,colback=black!3,colframe=black!20,boxrule=.5pt,arc=4pt,
+left=12pt,right=12pt,top=10pt,bottom=10pt]
+\textbf{Integrantes:} Leonel Tipan, Alejandro Montufar, Alexander Villacres y Mateo Garcia\\[4pt]
+\textbf{Docente:} Ing. Milton Arguello\\[4pt]
+\textbf{Fecha:} 13 de diciembre de 2026
+\end{tcolorbox}
+\end{titlepage}
+\tableofcontents
+\newpage
+\input{informe.tex}
+\end{document}

@@ -12,14 +12,16 @@ El despliegue con Keycloak añade un proveedor de identidad en la red interna. E
 flowchart LR
     B[Navegador] <-->|HTTPS sobre TLS| F[Controladores NestJS]
     T[Autenticador TOTP] -->|Código de seis dígitos| B
-    F <-->|OIDC y proxy HTTPS| I[Keycloak]
-    I -->|Base de identidad| D
-    F --> A[Casos de uso de cuentas y documentos]
+    F <-->|OIDC con PKCE y proxy /idp/| I["Keycloak<br/>Identidad TOTP y consola del realm"]
+    I -->|Base de identidad separada| D
+    F --> A["Casos de uso de cuentas y documentos<br/>Gestión de acceso y verificación de copias"]
     A --> P[Política de dominio RBAC y ABAC]
-    A --> C[AES-GCM, SHA-256 y RSA-PSS]
-    A -->|SQL parametrizado| D[(PostgreSQL)]
-    C --> K[Claves locales en instance]
+    A --> C["AES-256-GCM, SHA-256 y RSA-PSS"]
+    A -->|SQL parametrizado y auditoría| D[(PostgreSQL)]
+    C --> K["Claves locales<br/>Volumen /app/instance"]
 ```
+
+Docker Compose ejecuta NestJS, Keycloak y PostgreSQL en contenedores. El portal publica HTTPS en el bucle local y habilita la consola del realm `securedocs` por el mismo proxy. Los roles y permisos documentales se comprueban en NestJS. La verificación de una copia pasa por esa misma política y contrasta los bytes recibidos con el hash y la firma registrados. La copia se descarta tras la comprobación.
 
 ## Modelo de datos
 
@@ -28,53 +30,57 @@ erDiagram
     USUARIOS ||--o{ DOCUMENTOS : posee
     USUARIOS o|--o{ DOCUMENTOS : firma
     USUARIOS ||--o{ PERMISOS : recibe
-    DOCUMENTOS ||--o{ PERMISOS : tiene
+    DOCUMENTOS ||--o{ PERMISOS : autoriza
     USUARIOS ||--o{ SESIONES : inicia
     USUARIOS {
       int id PK
-      string username UK
-      string password
-      string role
-      string department
-      blob otp_nonce
-      blob otp_secret
-      int last_step
+        text username UK
+        text password "hash scrypt en modo local"
+        text role
+        text department
+        bytea otp_nonce
+        bytea otp_secret "secreto cifrado del modo local"
+        bigint last_step
+        text oidc_subject UK "sub de Keycloak, opcional"
+        text state "active, revoked o deleted"
     }
     DOCUMENTOS {
-      string id PK
-      string filename
+        text id PK
+        text filename
       int owner FK
-      string department
-      string classification
-      blob nonce
-      blob ciphertext
-      string digest
-      blob signature
-      int signer FK
-      string created
+        text department
+        text classification
+        bytea nonce
+        bytea ciphertext
+        text digest "SHA-256"
+        bytea signature "RSA-PSS, opcional"
+        int signer FK "opcional"
+        timestamptz created
     }
     PERMISOS {
-      string document PK,FK
+        text document PK,FK
       int user PK,FK
     }
     SESIONES {
-      string token PK
+        text token PK "hash del token"
       int user FK
-      string expires
+        timestamptz expires
     }
     AUDITORIA {
       int id PK
-      string time
-      string username
-      string action
-      string resource
-      string result
+        timestamptz time
+        text username
+        text action
+        text resource
+        text result
     }
 ```
 
-Auditoría guarda el nombre del actor como texto para conservar el contexto histórico y representar intentos con nombres que todavía no existen. Las fechas se guardan en UTC.
+Las entidades corresponden a las tablas `users`, `documents`, `grants`, `logins` y `audit`. La revocación o eliminación de una cuenta cierra sus sesiones. La eliminación conserva la fila histórica y sus referencias en documentos y firmas. Al borrar un documento, PostgreSQL elimina en cascada sus permisos. El portal registra la comparación de copias como `verificar_copia` en auditoría.
 
-`schema_migrations` registra las versiones de SQL aplicadas. `data_imports` guarda la fecha y el origen de la importación histórica. Son tablas de operación y quedan fuera del diagrama funcional.
+Auditoría guarda el nombre del actor como texto para conservar el contexto histórico y representar intentos con nombres que todavía no existen. Las fechas se guardan en UTC y se muestran en el portal en columnas de fecha y hora de Ecuador continental (UTC−5).
+
+`schema_migrations` registra los cambios de esquema aplicados en PostgreSQL. Es una tabla operativa y queda fuera del diagrama funcional.
 
 ## Roles y regla de acceso
 
@@ -95,5 +101,5 @@ El backend compara el departamento actual de la cuenta con el departamento almac
 - **Archivos.** Se aceptan TXT UTF-8 de hasta 5 MiB. Cada carga guarda un BLOB AES-256-GCM, un nonce aleatorio de 12 bytes y el SHA-256 del original. El identificador del documento se autentica como dato asociado. La descarga exige etiqueta GCM válida y coincidencia del hash. Para demostrar SHA-256 por separado, la prueba vuelve a cifrar un contenido alterado en una base temporal y conserva el hash anterior. También comprueba el rechazo de un BLOB modificado directamente.
 - **Firma.** RSA de 3072 bits con PSS y SHA-256 firma los bytes del documento. La comprobación usa la clave pública y reporta hash y firma por separado. La clave pertenece al servicio y la auditoría registra qué gerente solicitó la firma. El diseño usa una clave institucional de demostración sin certificación de identidad ni sellado de tiempo.
 - **HTTPS.** Compose publica el servicio en el bucle local. El certificado autofirmado incluye `localhost` y `127.0.0.1` y permite TLS 1.2 o posterior. El cliente de prueba confía en ese certificado. Tras el error de búfer de Npcap, un retransmisor local registró los bytes TLS del inicio de sesión y TOTP reales. Text2pcap añadió cabeceras Ethernet/IP/TCP reconstruidas. TShark identificó la negociación y los datos cifrados.
-- **Migración histórica.** La aplicación abre SQLite en modo lectura y transfiere usuarios, documentos, permisos y auditoría en una transacción. Los formatos de scrypt, AES-GCM y RSA-PSS conservan compatibilidad con Flask y se reutiliza el material del volumen anterior. Las sesiones antiguas requieren autenticación nuevamente. Las identidades de PostgreSQL se ajustan después de importar.
+- **Persistencia.** PostgreSQL mantiene las relaciones entre usuarios, documentos y permisos. Los datos y las claves criptográficas se conservan en volúmenes de Docker al recrear el contenedor web.
 - **Custodia y alcance.** Las claves viven en un volumen local separado. Su custodia depende de los permisos del anfitrión y del acceso a Docker. El operador de PostgreSQL puede leer metadatos y auditoría. El sistema utiliza auditoría operativa y aprovisionamiento TOTP asistido por el administrador. El sellado externo de eventos y la recuperación o rotación de factores quedan fuera del alcance.

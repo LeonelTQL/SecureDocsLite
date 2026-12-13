@@ -1,0 +1,4 @@
+TXT de prueba (bytes): 67
+PostgreSQL: bytes cifrados | posicion texto claro | longitud SHA-256 hex
+83|0|64
+Descarga autorizada: HTTP 200, bytes identicos
