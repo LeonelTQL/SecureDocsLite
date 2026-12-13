@@ -1,0 +1,20 @@
+{% macro departmentSelect(departments, current = '', formId = '', username = '') %}
+<div class="department-picker" data-department-picker>
+  <label class="select-field">
+    {% if not formId %}Departamento{% endif %}
+    <select name="department" data-department-select required{% if formId %} form="{{ formId }}" aria-label="Departamento de {{ username }}"{% endif %}>
+      {% if not current %}<option value="" disabled selected>Selecciona un departamento</option>{% endif %}
+      {% for department in departments %}
+      <option value="{{ department.value }}"{% if department.value == current %} selected{% endif %}>{{ department.label }}</option>
+      {% endfor %}
+      {% if current and not isDefaultDepartment(current) %}
+      <option value="{{ current }}" selected>{{ current | capitalize }}</option>
+      {% endif %}
+      <option value="__custom__" data-custom-department disabled>Otro departamento…</option>
+    </select>
+  </label>
+  <label data-department-custom hidden>Nuevo departamento
+    <input name="customDepartment" maxlength="60" disabled{% if formId %} form="{{ formId }}"{% endif %}>
+  </label>
+</div>
+{% endmacro %}

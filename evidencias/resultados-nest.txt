@@ -1,0 +1,13 @@
+M01 OK | SQLite → PostgreSQL: contraseña, TOTP, permiso, BLOB, firma RSA y auditoría conservados.
+M02 OK | Tras recrear NestJS, se conservan certificado, sesión, documentos y marca de importación.
+P01 OK | Contraseña válida: HTTP 302 a MFA; Usuarios protegido antes del TOTP.
+P02 OK | Contraseña incorrecta: HTTP 401 y sin desafío activo.
+P03 OK | TOTP incorrecto: HTTP 401 y sesión sin autenticar.
+P04 OK | PostgreSQL guarda AES-GCM en bytea; la descarga autorizada recupera los bytes originales.
+P05 OK | Alteración directa rechazada por GCM; recifrado detectado por SHA-256. Original 7654083a504ba50df4346fb37685a22b78fee688e476e0f41211454c6811b37d; alterado e4747e9fe5a4a5987fab1c638ac5c89a631cb486897c2783909a42bd0a411e13.
+P06 OK | Gerente asignado firma; RSA-PSS de 384 B validada con HTTP 200.
+P07 OK | Texto alterado y correctamente recifrado con firma original: HTTP 409.
+P08 OK | Empleado firma, administrador descarga sin acceso y gerente abre auditoría: HTTP 403.
+P09 OK | Mismo departamento: 200. Otro departamento: 403 → 200 con permiso → 403 tras revocar.
+P10 OK | TLSv1.3 / TLS_AES_256_GCM_SHA384. Negociación y datos cifrados. Filtro HTTP: 0 tramas.
+P11 OK | Auditoría PostgreSQL: 2026-12-12 21:30:02.440585+00|empleado-demo|descargar|f5dcb2072e9718973394aef01b6a1933|permitido / 2026-12-12 21:30:03.366819+00|empleado-demo|descargar|f5dcb2072e9718973394aef01b6a1933|etiqueta AES-GCM inválida / 2026-12-12 21:30:05.852179+00|admin-demo|descargar|f5dcb2072e9718973394aef01b6a1933|denegado

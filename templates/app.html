@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureDocs Lite</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('index') }}">SecureDocs Lite</a>
+  {% if g.user %}
+  <nav aria-label="Navegación principal">
+    <a href="{{ url_for('index') }}">Documentos</a>
+    {% if g.user.role == 'administrador' %}
+    <a href="{{ url_for('users') }}">Usuarios</a>
+    <a href="{{ url_for('audit_page') }}">Auditoría</a>
+    {% endif %}
+  </nav>
+  <form method="post" action="{{ url_for('logout') }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="quiet">Cerrar sesión</button>
+  </form>
+  {% endif %}
+</header>
+<main class="{{ 'auth' if page in ('login', 'mfa') }}">
+  {% if g.user %}<p class="identity">{{ g.user.username }} · {{ g.user.role|capitalize }} · {{ g.user.department }}</p>{% endif %}
+  {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  {% if page == 'login' %}
+  <section class="panel">
+    <h1>Iniciar sesión</h1>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Usuario<input name="username" autocomplete="username" required maxlength="40" autofocus></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button>Continuar</button>
+    </form>
+  </section>
+  {% elif page == 'mfa' %}
+  <section class="panel">
+    <h1>Verificación en dos pasos</h1>
+    <p>Ingresa el código de seis dígitos de tu aplicación autenticadora.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Código TOTP<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" autofocus></label>
+      <button>Verificar</button>
+      <a href="{{ url_for('login') }}">Volver al inicio de sesión</a>
+    </form>
+  </section>
+  {% elif page == 'documents' %}
+  <h1>Documentos</h1>
+  {% if g.user.role == 'empleado' %}
+  <section class="panel">
+    <h2>Cargar documento</h2>
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Archivo TXT UTF-8 (máx. 5 MiB)<input type="file" name="file" accept=".txt,text/plain" required></label>
+      <label>Clasificación<select name="classification">{% for value in classes %}<option>{{ value }}</option>{% endfor %}</select></label>
+      <button>Cargar</button>
+    </form>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Documentos disponibles</h2>
+    {% if documents %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Archivo</th><th>Departamento</th><th>Clasificación</th></tr></thead>
+      <tbody>{% for doc in documents %}<tr><td><a href="{{ url_for('detail', doc_id=doc.id) }}">{{ doc.filename }}</a></td><td>{{ doc.department }}</td><td>{{ doc.classification }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>Tu cuenta aún no tiene documentos disponibles.</p>{% endif %}
+  </section>
+  {% elif page == 'detail' %}
+  <a href="{{ url_for('index') }}">← Documentos</a>
+  <h1>{{ doc.filename }}</h1>
+  <section class="panel">
+    <dl>
+      <dt>Propietario</dt><dd>{{ owner.username }}</dd>
+      <dt>Departamento</dt><dd>{{ doc.department }}</dd>
+      <dt>Clasificación</dt><dd>{{ doc.classification }}</dd>
+      <dt>SHA-256</dt><dd><code>{{ doc.digest }}</code></dd>
+      <dt>Firma</dt><dd>{{ signer.username if signer else 'Pendiente' }}</dd>
+    </dl>
+    <div class="actions">
+      <a class="button" href="{{ url_for('download', doc_id=doc.id) }}">Descargar</a>
+      <form method="post" action="{{ url_for('verify', doc_id=doc.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Verificar integridad y firma</button>
+      </form>
+      {% if g.user.role == 'gerente' and not signer %}
+      <form method="post" action="{{ url_for('sign', doc_id=doc.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Firmar</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+  {% if g.user.id == doc.owner and g.user.role == 'empleado' %}
+  <section class="panel">
+    <h2>Acceso explícito</h2>
+    <form method="post" action="{{ url_for('grant', doc_id=doc.id) }}" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Usuario<input name="username" required maxlength="40"></label>
+      <button>Conceder acceso</button>
+    </form>
+    {% if grants %}<ul>{% for grant in grants %}
+      <li><form method="post" action="{{ url_for('revoke', doc_id=doc.id, user_id=grant.id) }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">{{ grant.username }} <button class="quiet">Revocar</button>
+      </form></li>
+    {% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+  {% elif page == 'users' %}
+  <h1>Usuarios</h1>
+  {% if otp %}
+  <section class="panel">
+    <h2>Configurar TOTP para {{ username }}</h2>
+    <p>Entrega esta clave por un canal privado. Se muestra una sola vez.</p>
+    <img width="180" height="180" src="data:image/svg+xml;base64,{{ qr }}" alt="Código QR de configuración TOTP">
+    <p>Clave manual <code>{{ otp }}</code></p>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Crear usuario</h2>
+    <form method="post" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Usuario<input name="username" required maxlength="40"></label>
+      <label>Contraseña<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      <label>Departamento<input name="department" required maxlength="60"></label>
+      <label>Rol<select name="role">{% for role in roles|reverse %}<option>{{ role }}</option>{% endfor %}</select></label>
+      <button>Crear</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Cuentas</h2>
+    {% for user in users %}
+      {% if user.id != g.user.id %}
+      <form method="post" action="{{ url_for('update_user', user_id=user.id) }}" class="form-row account">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <strong>{{ user.username }}</strong>
+        <label>Departamento<input name="department" value="{{ user.department }}" required maxlength="60"></label>
+        <label>Rol<select name="role">{% for role in roles %}<option {{ 'selected' if role == user.role }}>{{ role }}</option>{% endfor %}</select></label>
+        <button>Guardar</button>
+      </form>
+      {% else %}<p>{{ user.username }} · {{ user.role }} · {{ user.department }}</p>{% endif %}
+    {% endfor %}
+  </section>
+  {% elif page == 'audit' %}
+  <h1>Auditoría</h1>
+  <section class="panel">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Recurso</th><th>Resultado</th></tr></thead>
+      <tbody>{% for value in entries %}<tr><td>{{ value.time }}</td><td>{{ value.username }}</td><td>{{ value.action }}</td><td>{{ value.resource }}</td><td>{{ value.result }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if more %}<p><a href="{{ url_for('audit_page', before=entries[-1].id) }}">Ver registros anteriores</a></p>{% endif %}
+  </section>
+  {% elif page == 'message' %}
+  <section class="panel"><h1>{{ message }}</h1><a href="{{ url_for('index') }}">Volver a documentos</a></section>
+  {% endif %}
+</main>
+</body>
+</html>

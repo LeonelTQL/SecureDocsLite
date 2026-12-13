@@ -1,0 +1,53 @@
+{
+  "realm": "securedocs",
+  "displayName": "SecureDocs Lite",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["es", "en"],
+  "defaultLocale": "es",
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "clients": [
+    {
+      "clientId": "securedocs-web",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "publicClient": false,
+      "secret": "${SECUREDOCS_OIDC_SECRET}",
+      "redirectUris": ["${SECUREDOCS_PUBLIC_URL}/oidc/callback"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${SECUREDOCS_PUBLIC_URL}/login?signedout=1"
+      }
+    },
+    {
+      "clientId": "securedocs-provisioner",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "publicClient": false,
+      "defaultClientScopes": ["roles", "kc-admin-api"],
+      "secret": "${SECUREDOCS_PROVISION_SECRET}"
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-securedocs-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "securedocs-provisioner",
+      "clientRoles": {"realm-management": ["manage-users"]}
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+services:
+  securedocs:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: securedocs
+      PGDATABASE: securedocs
+      PGPASSWORD: ${SECUREDOCS_DB_PASSWORD:?Define SECUREDOCS_DB_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${SECUREDOCS_PORT:-8443}:8443"
+    volumes:
+      - securedocs_data:/app/instance
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('https').get('https://127.0.0.1:8443/healthz',{ca:require('fs').readFileSync('/app/instance/localhost.crt'),timeout:3000},r=>{r.resume();process.exitCode=r.statusCode===200?0:1}).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"
+      interval: 5s
+      timeout: 4s
+      start_period: 10s
+      retries: 5
+
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: securedocs
+      POSTGRES_DB: securedocs
+      POSTGRES_PASSWORD: ${SECUREDOCS_DB_PASSWORD:?Define SECUREDOCS_DB_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securedocs -d securedocs"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  securedocs_data:
+  postgres_data:

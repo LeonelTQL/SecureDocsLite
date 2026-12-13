@@ -1,0 +1,49 @@
+Flujo TLS real con cabeceras reconstruidas por Text2pcap. Puerto 65043.
+TLSv1.3 / TLS_AES_256_GCM_SHA384
+Negociación
+1	Client Hello (SNI=localhost)
+2	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+4	Client Hello
+5	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+10	Client Hello
+11	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+18	Client Hello
+19	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+23	Client Hello
+24	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+30	Client Hello
+31	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+
+Datos cifrados
+2	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+3	Change Cipher Spec, Application Data
+5	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+6	Change Cipher Spec, Application Data
+7	Application Data
+8	Application Data, Application Data, Application Data
+9	Application Data
+11	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+12	Change Cipher Spec, Application Data
+13	Application Data
+14	Application Data
+15	Application Data, Application Data
+16	Application Data
+17	Application Data
+19	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+20	Change Cipher Spec, Application Data
+21	Application Data
+22	Application Data, Application Data, Application Data, Application Data
+24	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+25	Change Cipher Spec, Application Data
+26	Application Data
+27	Application Data
+28	Application Data, Application Data
+29	Application Data, Application Data
+31	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+32	Change Cipher Spec, Application Data
+33	Application Data
+34	Application Data, Application Data
+35	Application Data, Application Data
+
+HTTP
+0 tramas

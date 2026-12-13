@@ -1,0 +1,59 @@
+Bytes TLS reales registrados por un retransmisor local. Text2pcap reconstruyó las cabeceras Ethernet/IP/TCP para el análisis.
+Puerto: 62799
+Decode As: tcp.port==62799,tls
+Negociación: TLSv1.3 / TLS_AES_256_GCM_SHA384
+
+tls.handshake (trama, descripción)
+1	Client Hello (SNI=localhost)
+2	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+4	Client Hello
+5	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+12	Client Hello
+13	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+20	Client Hello
+21	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+27	Client Hello
+28	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+36	Client Hello
+37	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+
+tls.app_data (trama, descripción)
+2	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+3	Change Cipher Spec, Application Data
+5	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+6	Change Cipher Spec, Application Data
+7	Application Data
+8	Application Data
+9	Application Data
+10	Application Data
+11	Application Data
+13	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+14	Change Cipher Spec, Application Data
+15	Application Data
+16	Application Data
+17	Application Data, Application Data
+18	Application Data
+19	Application Data
+21	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+22	Change Cipher Spec, Application Data
+23	Application Data
+24	Application Data
+25	Application Data
+26	Application Data, Application Data
+28	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+29	Change Cipher Spec, Application Data
+30	Application Data
+31	Application Data
+32	Application Data
+33	Application Data
+34	Application Data
+35	Application Data
+37	Server Hello, Change Cipher Spec, Application Data, Application Data, Application Data, Application Data
+38	Change Cipher Spec, Application Data
+39	Application Data
+40	Application Data, Application Data
+41	Application Data
+42	Application Data
+
+http
+0 tramas

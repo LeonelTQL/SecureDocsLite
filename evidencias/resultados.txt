@@ -1,0 +1,12 @@
+P01 OK | Credencial válida: HTTP 302 a /mfa; /users sin MFA: HTTP 403.
+P02 OK | Contraseña incorrecta: HTTP 401; no se crea desafío TOTP.
+P03 OK | TOTP incorrecto: HTTP 401; /users: HTTP 403.
+P04 OK | AES-GCM: nonce=12 B, texto claro=60 B, BLOB=76 B; descarga HTTP 200, mismos bytes; SQLite sin el texto claro.
+P05 OK | Byte de BLOB cambiado: AES-GCM rechaza. Alteración recifrada: HTTP 409. SHA-256 original=7654083a504ba50df4346fb37685a22b78fee688e476e0f41211454c6811b37d, alterado=e4747e9fe5a4a5987fab1c638ac5c89a631cb486897c2783909a42bd0a411e13.
+P06 OK | Gerente asignado firma; verificación HTTP 200, firma RSA-PSS de 384 B.
+P07 OK | Contenido alterado con la firma original: HTTP 409, firma RSA inválida.
+P08 OK | Empleado intenta firmar, administrador sin permiso intenta descargar y gerente intenta consultar auditoría: HTTP 403 en los tres casos.
+P09 OK | Mismo departamento: HTTP 200. Otro departamento: 403, 200 con permiso explícito, 403 tras revocarlo. El listado filtra el documento denegado.
+P10 OK | Inicio de sesión y MFA reales sobre TLSv1.3, TLS_AES_256_GCM_SHA384. Wireshark/TShark: 12 tramas de negociación, 36 con datos cifrados, 0 HTTP en claro. Ver https.pcapng y wireshark.txt.
+P11 OK | 2026-12-12T20:58:57+00:00 | empleado-demo | descargar | 481c32de9a8cff599201a291a7f795f7 | permitido
+P11 OK | 2026-12-12T20:58:58+00:00 | admin-demo | descargar | 481c32de9a8cff599201a291a7f795f7 | denegado

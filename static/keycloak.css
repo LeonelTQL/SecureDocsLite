@@ -1,0 +1,103 @@
+:root {
+  --sd-text: #f8f1f8;
+  --sd-muted: #e6d7e9;
+  --sd-accent: #f4bd9f;
+  --sd-focus: #ffe0a7;
+  color-scheme: dark;
+}
+html.login-pf, html.login-pf body {
+  color: var(--sd-text);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #1c1723;
+}
+body .pf-v5-c-login, body .login-pf-page {
+  background: linear-gradient(145deg,#15122539,#16101b12 45%,#100c1755), url("/static/andes.webp") center/cover fixed, #1c1723;
+  min-height: 100svh;
+  padding: clamp(1.05rem,4vw,3rem) 1rem;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: auto / minmax(0, 1fr);
+  place-items: center;
+}
+body .pf-v5-c-login__container {
+  box-sizing: border-box;
+  width: min(100%, var(--access-card-width));
+  min-inline-size: 0;
+  max-inline-size: none;
+  position: static;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  translate: none;
+  display: block;
+}
+.keycloak-theme-slot { display: flex; justify-content: flex-end; min-width: 0; grid-area: theme; }
+body #kc-header { display: none; }
+body .pf-v5-c-login__main, body .card-pf {
+  box-sizing: border-box;
+  position: static;
+  display: block;
+  inline-size: 100%;
+  color: var(--sd-text);
+  max-width: none;
+  min-inline-size: 0;
+  margin: 0;
+  transform: none;
+  translate: none;
+  background: linear-gradient(145deg,#3027386b,#1512227d);
+  border: 1px solid #fff5ff65;
+  border-radius: 23px;
+  box-shadow: 0 26px 80px #09060c60, inset 0 1px #ffffff29;
+  backdrop-filter: blur(9px) saturate(125%);
+}
+body .pf-v5-c-login__main-header { display: grid; grid-template: "brand theme" auto "title title" auto "language language" auto / minmax(0, 1fr) auto; align-items: center; gap: .75rem; border-top: 0; padding: var(--access-card-padding) var(--access-card-padding) .45rem; }
+body .pf-v5-c-login__main-header::before { grid-area: brand; content: "SecureDocs Lite"; display: flex; align-items: center; min-height: 58px; padding-left: 71px; background: url("/static/brand.png") left center/58px 58px no-repeat; color: white; font-weight: 750; font-size: 1.23rem; letter-spacing: -.045em; }
+body .pf-v5-c-login__main-header-utilities { grid-area: language; max-width: 100%; justify-self: start; margin: 0; }
+body .pf-v5-c-login__main-body { padding: .85rem var(--access-card-padding) var(--access-card-padding); min-width: 0; }
+body #kc-page-title { grid-area: title; width: 100%; min-width: 0; margin-top: .65rem; color: var(--sd-text); font-family: inherit; font-weight: 740; font-size: clamp(1.85rem,5vw,3rem); letter-spacing: -.045em; line-height: 1.08; text-wrap: pretty; overflow-wrap: anywhere; }
+body .pf-v5-c-login__main :is(label, .pf-v5-c-form__label, .pf-v5-c-title) { color: var(--sd-text); }
+body .pf-v5-c-login__main :is(p, ol, ul) { color: var(--sd-muted); }
+body .pf-v5-c-login__main :is(a, button.pf-m-link), body #kc-header a { color: var(--sd-accent); }
+body .pf-v5-c-login__main .pf-v5-c-form-control, body .pf-v5-c-login__main input:not([type=hidden]):not([type=submit]):not([type=checkbox]):not([type=radio]) {
+  background: #130e1b49;
+  color: var(--sd-text);
+  border-radius: 8px;
+  border: 1px solid #ffffff36;
+}
+body .pf-v5-c-form-control::before, body .pf-v5-c-form-control::after { border-color: transparent; }
+body .pf-v5-c-login__main .pf-v5-c-form-control input:not([type=hidden]) { width: 100%; border: 0; background: transparent; }
+body .pf-v5-c-login__main :is(#username, #password, #otp, #totp, #userLabel) { min-height: var(--access-control-height); }
+body #login-select-toggle { width: auto; min-width: 7.7rem; max-width: 100%; color: var(--sd-text); }
+body .pf-v5-c-login__main .pf-v5-c-button.pf-m-control { background: #322739; color: var(--sd-text); border-radius: 8px; }
+body .pf-v5-c-login__main :is(.pf-v5-c-button.pf-m-primary, input[type=submit]) {
+  background: var(--sd-accent);
+  color: #211522;
+  border-radius: 8px;
+  border-color: transparent;
+  font-weight: 740;
+  min-height: var(--access-control-height);
+}
+body .pf-v5-c-login__main :is(.pf-v5-c-button.pf-m-primary, input[type=submit]):hover { background: #ffcfb4; }
+body :is(a,button,input,[role=button]):focus-visible { outline: 3px solid var(--sd-focus); outline-offset: 3px; }
+body #kc-totp-secret-qr-code { display: block; width: 148px; max-width: 100%; height: auto; margin: .65rem 0; border: 7px solid white; border-radius: 9px; background: white; }
+body #kc-totp-secret-key { overflow-wrap: anywhere; }
+body #kc-totp-settings { padding-left: 1.3rem; }
+@media (max-width: 570px) {
+  body .pf-v5-c-login, body .login-pf-page { background-attachment: scroll; }
+  body .pf-v5-c-login__main-header { grid-template: "brand" auto "theme" auto "title" auto "language" auto / minmax(0, 1fr); }
+  .keycloak-theme-slot { justify-content: flex-start; }
+}
+
+/* Keep the landscape visible in either appearance. */
+html.login-pf[data-theme=light] body { --sd-text: #2c2030; --sd-muted: #423243; --sd-accent: #793626; color-scheme: light; }
+html[data-theme=light] body .pf-v5-c-login__main { background: linear-gradient(145deg,#fff6efc0,#f5e5e5a9); }
+html[data-theme=light] body .pf-v5-c-login__main-header::before { color: #2c2030; }
+html[data-theme=light] body .pf-v5-c-login__main .pf-v5-c-form-control,
+html[data-theme=light] body .pf-v5-c-login__main input:not([type=hidden]):not([type=submit]):not([type=checkbox]):not([type=radio]) { color: var(--sd-text); background: #fffaf3b9; border-color: #867284; }
+html[data-theme=light] body .pf-v5-c-login__main .pf-v5-c-form-control input:not([type=hidden]) { background: transparent; border: 0; }
+html[data-theme=light] body .pf-v5-c-login__main .pf-v5-c-button.pf-m-control { background: #ece0e5; color: var(--sd-text); }
+html[data-theme=light] body .pf-v5-c-login__main-header-utilities .pf-v5-c-form-control { background: #fff5eb; color: #392239; }
+html[data-theme=light] body #login-select-toggle { background: transparent; color: #392239; }
+html[data-theme=light] body .pf-v5-c-login__main :is(.pf-v5-c-button.pf-m-primary, input[type=submit]) { background: #793626; color: white; }
+html[data-theme=light] body .pf-v5-c-login__main :is(.pf-v5-c-button.pf-m-primary, input[type=submit]):hover { background: #62281d; }
+html[data-theme=light] body :is(a,button,input,select,[role=button]):focus-visible { outline-color: #763d70; }

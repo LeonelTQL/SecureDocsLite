@@ -1,0 +1,272 @@
+<!doctype html>
+{% from "department-select.html" import departmentSelect %}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureDocs Lite</title>
+  <script src="/static/appearance.js"></script>
+  <link rel="icon" href="/static/brand.png" type="image/png">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="/static/appearance.css">
+</head>
+<body class="{% if g.user %}workspace{% else %}access{% endif %}">
+{% if g.user %}
+<aside class="top sidebar">
+  <a class="brand" href="{{ url_for('index') }}"><img width="42" height="42" src="/static/brand.png" alt=""><span>SecureDocs <small>Lite</small></span></a>
+  <nav aria-label="Navegación principal">
+    <a href="{{ url_for('index') }}" {% if page == 'documents' or page == 'detail' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▤</span>Documentos</a>
+    {% if g.user.role == 'administrador' %}
+    <a href="{{ url_for('users') }}" {% if page == 'users' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">◉</span>Usuarios</a>
+    <a href="{{ url_for('audit_page') }}" {% if page == 'audit' %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">≋</span>Auditoría</a>
+    {% endif %}
+  </nav>
+  <div class="sidebar-footer">
+  <div class="theme-slot" data-theme-slot></div>
+  <div class="identity"><strong>{{ g.user.username }}</strong><span>{{ g.user.role|capitalize }} · {{ g.user.department }}</span></div>
+  <form method="post" action="{{ url_for('logout') }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="quiet">Cerrar sesión</button>
+  </form>
+  </div>
+</aside>
+{% endif %}
+<main class="{% if page == 'login' or page == 'mfa' %}auth{% endif %}">
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% if page == 'login' %}
+  <section class="panel">
+    {% include "access-brand.html" %}
+    <h1>Iniciar sesión</h1>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Usuario<input name="username" autocomplete="username" required maxlength="40" autofocus></label>
+      <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button>Continuar</button>
+    </form>
+  </section>
+  {% elif page == 'mfa' %}
+  <section class="panel">
+    {% include "access-brand.html" %}
+    <h1>Verificación en dos pasos</h1>
+    <p>Ingresa el código de seis dígitos de tu aplicación autenticadora.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Código TOTP<input name="code" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" autofocus></label>
+      <button>Verificar</button>
+      <a href="{{ url_for('login') }}">Volver al inicio de sesión</a>
+    </form>
+  </section>
+  {% elif page == 'documents' %}
+  <div class="page-heading library-heading"><h1>Documentos</h1>
+  </div>
+  <div class="library-layout{% if g.user.role == 'empleado' %} with-upload{% endif %}">
+  {% if g.user.role == 'empleado' %}
+  <section class="panel upload-panel">
+    <h2>Cargar documento</h2>
+    <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="file-picker">
+        <label class="file-picker-zone" data-upload-zone>
+          <input type="file" name="file" accept=".txt,text/plain" required aria-label="Elegir archivo TXT" aria-describedby="upload-file-hint" data-upload-file>
+          <span class="file-picker-icon" aria-hidden="true">↑</span>
+          <strong data-upload-name>Elegir archivo</strong>
+          <span id="upload-file-hint">TXT en UTF-8 · hasta 5 MiB</span>
+        </label>
+        <button type="button" class="quiet" data-upload-clear hidden>Quitar archivo</button>
+      </div>
+      <label class="select-field">Clasificación<select name="classification">{% for value in classes %}<option value="{{ value }}">{{ value | capitalize }}</option>{% endfor %}</select></label>
+      <button>Cargar</button>
+    </form>
+  </section>
+  {% endif %}
+  <section class="panel library">
+    <div class="panel-heading"><h2>Documentos disponibles</h2><span class="count" data-visible-count>{{ documents | length }}</span></div>
+    {% if documents | length > 0 %}
+    <label class="library-search" hidden data-search-area>Buscar en la biblioteca<input type="search" placeholder="Archivo, departamento o clasificación" data-file-search></label>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Archivo</th><th>Departamento</th><th>Clasificación</th>{% if hasOwned %}<th class="document-actions">Acciones</th>{% endif %}</tr></thead>
+      <tbody>{% for doc in documents %}
+        <tr data-file-row="{{ doc.filename }} {{ doc.department }} {{ doc.classification }}">
+          <td><a class="file-link" href="{{ url_for('detail', doc_id=doc.id) }}"><span class="file-glyph" aria-hidden="true">▤</span>{{ doc.filename }}</a></td>
+          <td>{{ doc.department }}</td>
+          <td><span class="classification {{ doc.classification }}">{{ doc.classification }}</span></td>
+          {% if hasOwned %}<td class="document-actions">{% if g.user.id == doc.owner %}<a class="danger-link" href="{{ url_for('detail', doc_id=doc.id) }}?delete=1#confirmar-eliminacion" aria-label="Eliminar {{ doc.filename }}">Eliminar</a>{% endif %}</td>{% endif %}
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <p class="empty search-empty" aria-live="polite" data-search-empty hidden>No hay archivos que coincidan con la búsqueda.</p>
+    {% else %}<div class="empty"><span class="file-symbol" aria-hidden="true"></span><p>Tu cuenta aún no tiene documentos disponibles.</p></div>{% endif %}
+  </section>
+  </div>
+  {% elif page == 'detail' %}
+  <a href="{{ url_for('index') }}">← Documentos</a>
+  <h1>{{ doc.filename }}</h1>
+  {% if confirmDelete %}
+  <section class="panel deletion-panel" id="confirmar-eliminacion" aria-labelledby="delete-title">
+    <h2 id="delete-title">¿Eliminar este documento?</h2>
+    <p>Se borrará <strong>{{ doc.filename }}</strong> junto con sus permisos de acceso. Esta acción es permanente.</p>
+    <form method="post" action="{{ url_for('delete_document', doc_id=doc.id) }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="danger" type="submit">Sí, eliminar documento</button>
+      <a href="{{ url_for('detail', doc_id=doc.id) }}">Cancelar</a>
+    </form>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <dl>
+      <dt>Propietario</dt><dd>{{ owner.username }}</dd>
+      <dt>Departamento</dt><dd>{{ doc.department }}</dd>
+      <dt>Clasificación</dt><dd>{{ doc.classification }}</dd>
+      <dt>SHA-256</dt><dd><code>{{ doc.digest }}</code></dd>
+      <dt>Firma</dt><dd>{% if signer %}{{ signer.username }}{% else %}Pendiente{% endif %}</dd>
+    </dl>
+    <div class="actions">
+      <a class="button" href="{{ url_for('download', doc_id=doc.id) }}">Descargar</a>
+      <form method="post" action="{{ url_for('verify', doc_id=doc.id) }}" data-verification-form>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Verificar integridad y firma</button>
+      </form>
+      {% if g.user.role == 'gerente' and not signer %}
+      <form method="post" action="{{ url_for('sign', doc_id=doc.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Firmar</button>
+      </form>
+      {% endif %}
+      {% if g.user.id == doc.owner and not confirmDelete %}
+      <a class="danger-link" href="{{ url_for('detail', doc_id=doc.id) }}?delete=1#confirmar-eliminacion">Eliminar documento</a>
+      {% endif %}
+    </div>
+  </section>
+  <dialog class="verification-modal" data-verification-modal aria-labelledby="verification-title">
+    <h2 id="verification-title">Integridad y firma</h2>
+    <p class="verification-filename">{{ doc.filename }}</p>
+    <div class="verification-result" aria-live="polite">
+      <p data-verification-message></p>
+      <dl data-verification-checks hidden>
+        <div><dt>Integridad SHA-256</dt><dd data-verification-hash></dd></div>
+        <div><dt>Firma RSA</dt><dd data-verification-signature></dd></div>
+      </dl>
+    </div>
+    <form method="dialog" class="verification-footer"><button type="submit" autofocus>Cerrar</button></form>
+  </dialog>
+  {% if g.user.id == doc.owner and g.user.role == 'empleado' %}
+  <section class="panel">
+    <h2>Acceso explícito</h2>
+    {% if recipients | length > 0 %}
+    <form method="post" action="{{ url_for('grant', doc_id=doc.id) }}" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="select-field recipient-field">Usuario
+        <select name="username" required>
+          <option value="" disabled selected>Selecciona un usuario</option>
+          {% for recipient in recipients %}<option value="{{ recipient.username }}">{{ recipient.username }} · {{ recipient.department | capitalize }}</option>{% endfor %}
+        </select>
+      </label>
+      <button>Conceder acceso</button>
+    </form>
+    {% else %}<p>No hay más cuentas activas disponibles para compartir este documento.</p>{% endif %}
+    {% if grants %}<ul>{% for grant in grants %}
+      <li><form method="post" action="{{ url_for('revoke', doc_id=doc.id, user_id=grant.id) }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">{{ grant.username }} <button class="quiet">Revocar</button>
+      </form></li>
+    {% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+  {% elif page == 'users' %}
+  <div class="page-heading accounts-heading">
+    <h1>Usuarios</h1>
+    {% if keycloakConsole %}<a href="/idp/admin/securedocs/console/">Consola de Keycloak</a>{% endif %}
+  </div>
+  {% if otp %}
+  <section class="panel">
+    <h2>Configurar TOTP para {{ username }}</h2>
+    <p>Entrega esta clave por un canal privado. Se muestra una sola vez.</p>
+    <img width="180" height="180" src="data:image/svg+xml;base64,{{ qr }}" alt="Código QR de configuración TOTP">
+    <p>Clave manual <code>{{ otp }}</code></p>
+  </section>
+  {% endif %}
+  <section class="panel">
+    <h2>Crear usuario</h2>
+    <form method="post" class="form-row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Usuario<input name="username" required maxlength="40"></label>
+      <label>Contraseña<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+      {{ departmentSelect(departments) }}
+      <label class="select-field">Rol<select name="role">{% for role in roles|reverse %}<option value="{{ role }}">{{ role | capitalize }}</option>{% endfor %}</select></label>
+      <button>Crear</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2 id="accounts-heading">Cuentas</h2><span class="count">{{ users | length }}</span></div>
+    <div class="table-wrap accounts-wrap" tabindex="0" role="region" aria-labelledby="accounts-heading">
+      <table class="accounts-table" aria-labelledby="accounts-heading">
+        <thead><tr><th scope="col">Usuario</th><th scope="col">Departamento</th><th scope="col">Rol</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+        <tbody>
+          {% for user in users %}
+          {% set formId = 'edit-user-' ~ user.id %}
+          <tr>
+            <th scope="row"><span>{{ user.username }}</span>{% if user.id == g.user.id %}<small class="own-account">Tu cuenta</small>{% endif %}</th>
+            {% if editingId == user.id %}
+            <td>{{ departmentSelect(departments, user.department, formId, user.username) }}</td>
+            <td><label class="select-field"><select form="{{ formId }}" name="role" aria-label="Rol de {{ user.username }}">{% for role in roles %}<option value="{{ role }}" {% if role == user.role %}selected{% endif %}>{{ role | capitalize }}</option>{% endfor %}</select></label></td>
+            {% else %}
+            <td>{{ user.department }}</td>
+            <td><span class="classification">{{ user.role }}</span></td>
+            {% endif %}
+            <td>{% if user.state == 'revoked' %}<span class="classification confidencial">Revocado</span>{% else %}<span class="classification">Activo</span>{% endif %}</td>
+            <td>
+              {% if user.id == g.user.id %}
+              <span class="account-readonly">Solo lectura</span>
+              {% elif editingId == user.id %}
+              <form id="{{ formId }}" method="post" action="{{ url_for('update_user', user_id=user.id) }}" class="account-actions">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <button type="submit" aria-label="Guardar cambios de {{ user.username }}">Guardar</button>
+                <a href="/users">Cancelar</a>
+              </form>
+              {% elif confirmDeleteId == user.id %}
+              <form method="post" action="{{ url_for('change_user_access', user_id=user.id, account_action='delete') }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <p class="account-confirmation">¿Eliminar a {{ user.username }}? Sus documentos se conservan.</p>
+                <div class="account-actions"><button class="danger" type="submit">Sí, eliminar</button><a href="/users">Cancelar</a></div>
+              </form>
+              {% else %}
+              <div class="account-toolbar" role="group" aria-label="Acciones para {{ user.username }}">
+                <a class="account-icon" href="/users?edit={{ user.id }}" aria-label="Editar a {{ user.username }}" title="Editar">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M5 19l4-1 10-10a2.8 2.8 0 0 0-4-4L5 14l-1 5z"/></svg>
+                </a>
+                <form method="post" action="{{ url_for('change_user_access', user_id=user.id, account_action=('reactivate' if user.state == 'revoked' else 'revoke')) }}">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  {% if user.state == 'revoked' %}
+                  <button type="submit" class="account-icon" aria-label="Reactivar a {{ user.username }}" title="Reactivar acceso">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.5 7M4 5v5h5"/></svg>
+                  </button>
+                  {% else %}
+                  <button type="submit" class="account-icon" aria-label="Revocar acceso a {{ user.username }}" title="Revocar acceso">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m6.4 17.6 11.2-11.2"/></svg>
+                  </button>
+                  {% endif %}
+                </form>
+                <a class="account-icon account-icon-danger" href="/users?delete={{ user.id }}" aria-label="Eliminar a {{ user.username }}" title="Eliminar">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+                </a>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% elif page == 'audit' %}
+  <h1>Auditoría</h1>
+  <section class="panel">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Recurso</th><th>Resultado</th></tr></thead>
+      <tbody>{% for value in entries %}<tr><td>{{ value.time }}</td><td>{{ value.username }}</td><td>{{ value.action }}</td><td>{{ value.resource }}</td><td>{{ value.result }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if more %}<p><a href="{{ url_for('audit_page', before=previous) }}">Ver registros anteriores</a></p>{% endif %}
+  </section>
+  {% elif page == 'message' %}
+  <section class="panel"><h1>{{ message }}</h1>{% if backToLogin %}<a href="{{ url_for('login') }}">Volver al inicio de sesión</a>{% else %}<a href="{{ url_for('index') }}">Volver a documentos</a>{% endif %}</section>
+  {% endif %}
+</main>
+</body>
+</html>

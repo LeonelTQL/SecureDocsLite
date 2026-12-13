@@ -1,0 +1,58 @@
+services:
+  securedocs:
+    environment:
+      PUBLIC_URL: https://127.0.0.1:${SECUREDOCS_PORT:-8443}
+      KEYCLOAK_INTERNAL: http://keycloak:8080/idp
+      SECUREDOCS_OIDC_SECRET: ${SECUREDOCS_OIDC_SECRET:?Configura el secreto OIDC}
+      SECUREDOCS_PROVISION_SECRET: ${SECUREDOCS_PROVISION_SECRET:?Configura el secreto de aprovisionamiento}
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('https').get('https://127.0.0.1:8443/healthz',{headers:{Host:new URL(process.env.PUBLIC_URL).host},ca:require('fs').readFileSync('/app/instance/localhost.crt'),timeout:3000},r=>{r.resume();process.exitCode=r.statusCode===200?0:1}).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"
+
+  keycloak-db-setup:
+    image: postgres:17-bookworm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: securedocs
+      PGDATABASE: securedocs
+      PGPASSWORD: ${SECUREDOCS_DB_PASSWORD:?Define SECUREDOCS_DB_PASSWORD en .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Configura la contraseña de Keycloak}
+    volumes:
+      - ./keycloak/create-database.sql:/setup.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/setup.sql"]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start", "--import-realm"]
+    depends_on:
+      keycloak-db-setup:
+        condition: service_completed_successfully
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Configura la contraseña de Keycloak}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /idp
+      KC_HOSTNAME: https://127.0.0.1:${SECUREDOCS_PORT:-8443}/idp
+      KC_PROXY_HEADERS: xforwarded
+      SECUREDOCS_PUBLIC_URL: https://127.0.0.1:${SECUREDOCS_PORT:-8443}
+      SECUREDOCS_OIDC_SECRET: ${SECUREDOCS_OIDC_SECRET:?Configura el secreto OIDC}
+      SECUREDOCS_PROVISION_SECRET: ${SECUREDOCS_PROVISION_SECRET:?Configura el secreto de aprovisionamiento}
+    volumes:
+      - ./keycloak/securedocs-realm.json:/opt/keycloak/data/import/securedocs-realm.json:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /idp/realms/securedocs/.well-known/openid-configuration HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 25s
