@@ -21,3 +21,8 @@ securedocs-localhost.crt
 !evidencias/https.pcapng
 !evidencias/https-nest.pcapng
 .zip
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+deploy/certs/

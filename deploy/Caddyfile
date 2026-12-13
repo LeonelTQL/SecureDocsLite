@@ -1,0 +1,24 @@
+# Public TLS entry point for SecureDocs Lite.
+# Caddy obtains and renews the public certificate, redirects HTTP to HTTPS and re-encrypts
+# traffic to the app, trusting only the app's own self-signed certificate.
+{
+	servers {
+		# TCP only: the security group does not open UDP 443, and captures stay as TLS records.
+		protocols h1 h2
+	}
+}
+
+{$SECUREDOCS_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+
+	reverse_proxy https://securedocs:8443 {
+		# Caddy rewrites Host to the upstream address for HTTPS upstreams; the app redirects any request
+		# whose Host differs from PUBLIC_URL, so keep the public hostname to avoid a redirect loop.
+		header_up Host {host}
+
+		transport http {
+			tls_server_name localhost
+			tls_trust_pool file /etc/caddy/upstream/localhost.crt
+		}
+	}
+}
