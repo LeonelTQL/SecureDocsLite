@@ -20,3 +20,8 @@ securedocs-localhost.crt
 *.pcapng
 !evidencias/https.pcapng
 !evidencias/https-nest.pcapng
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+deploy/certs/
