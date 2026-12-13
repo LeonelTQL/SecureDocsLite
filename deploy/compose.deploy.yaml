@@ -1,0 +1,47 @@
+# Deployment override: serves SecureDocs Lite on a public hostname behind Caddy.
+# Use it after compose.yaml and compose.keycloak.yaml. SECUREDOCS_DOMAIN and SECUREDOCS_PUBLIC_URL
+# must be in .env before the first start, because Keycloak imports the realm redirect URIs only once.
+services:
+  securedocs:
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${SECUREDOCS_PUBLIC_URL:?Set SECUREDOCS_PUBLIC_URL in .env}
+    healthcheck:
+      # Same probe as compose.keycloak.yaml, with an explicit servername: Node otherwise derives it from
+      # the Host header, and the app's self-signed certificate only covers localhost and 127.0.0.1.
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('https').get('https://127.0.0.1:8443/healthz',{headers:{Host:new URL(process.env.PUBLIC_URL).host},servername:'localhost',ca:require('fs').readFileSync('/app/instance/localhost.crt'),timeout:3000},r=>{r.resume();process.exitCode=r.statusCode===200?0:1}).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"
+
+  postgres:
+    restart: unless-stopped
+
+  keycloak:
+    restart: unless-stopped
+    environment:
+      KC_HOSTNAME: ${SECUREDOCS_PUBLIC_URL:?Set SECUREDOCS_PUBLIC_URL in .env}/idp
+      SECUREDOCS_PUBLIC_URL: ${SECUREDOCS_PUBLIC_URL:?Set SECUREDOCS_PUBLIC_URL in .env}
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      securedocs:
+        condition: service_healthy
+    environment:
+      SECUREDOCS_DOMAIN: ${SECUREDOCS_DOMAIN:?Set SECUREDOCS_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Only the app's public certificate: the data volume also holds the AES and RSA private keys.
+      - ./deploy/certs:/etc/caddy/upstream:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
